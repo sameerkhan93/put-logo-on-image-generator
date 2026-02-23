@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morphe Studio Pro | Advanced Editor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #050508;
+            --bg-secondary: #0f0f16;
+            --bg-tertiary: #181824;
+            --accent-primary: #6366f1;
+            --accent-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            --text-primary: #ffffff;
+            --text-secondary: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --slider-bg: #2d2d3d;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* UI Elements */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: var(--slider-bg);
+            border-radius: 2px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--text-primary);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+        .panel-card {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
+            transition: transform 0.2s;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 500;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active {
+            color: var(--text-primary);
+            border-bottom-color: var(--accent-primary);
+        }
+
+        /* Background FX */
+        .bg-glow {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%);
+            top: -200px;
+            left: 50%;
+            transform: translateX(-50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        #root { position: relative; z-index: 1; }
+        
+        /* Grid Pattern */
+        .grid-bg {
+            background-size: 40px 40px;
+            background-image: linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px);
+        }
+
+        .ratio-btn {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.2s;
+        }
+        .ratio-btn.active {
+            background: var(--accent-primary);
+            color: white;
+            border-color: var(--accent-primary);
+        }
+    </style>
+</head>
+<body class="grid-bg">
+    <div class="bg-glow"></div>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // --- PRESETS ---
+        const SOCIAL_PRESETS = {
+            linkedin: { name: 'LinkedIn', sizes: [{name:'Post',w:1200,h:627}, {name:'Square',w:1080,h:1080}, {name:'Banner',w:1584,h:396}], icon:'💼' },
+            instagram: { name: 'Instagram', sizes: [{name:'Square',w:1080,h:1080}, {name:'Portrait',w:1080,h:1350}, {name:'Story',w:1080,h:1920}], icon:'📸' },
+            twitter: { name: 'X (Twitter)', sizes: [{name:'Post',w:1200,h:675}, {name:'Header',w:1500,h:500}], icon:'𝕏' },
+            facebook: { name: 'Facebook', sizes: [{name:'Post',w:1200,h:630}, {name:'Cover',w:820,h:312}], icon:'📘' }
+        };
+
+        // --- COMPONENTS ---
+
+        const Slider = ({ label, value, min, max, onChange, unit = '' }) => (
+            <div style={{ marginBottom: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{label}</label>
+                    <span style={{ fontSize: '12px', color: 'var(--text-primary)', fontFamily: 'Space Mono' }}>{value}{unit}</span>
+                </div>
+                <input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+            </div>
+        );
+
+        const ColorPicker = ({ color, onChange, label }) => (
+            <div style={{ marginBottom: '12px' }}>
+                 <label style={{ fontSize: '12px', color: 'var(--text-secondary)', display:'block', marginBottom:'6px' }}>{label}</label>
+                 <div style={{ display: 'flex', gap: '10px' }}>
+                    <input type="color" value={color} onChange={(e) => onChange(e.target.value)} 
+                        style={{ background:'none', border:'none', width:'30px', height:'30px', cursor:'pointer' }} />
+                    <input type="text" value={color} onChange={(e) => onChange(e.target.value)}
+                        style={{ 
+                            background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', 
+                            color: 'white', borderRadius: '4px', padding: '0 8px', flex: 1, fontFamily: 'Space Mono', fontSize: '12px'
+                        }} />
+                 </div>
+            </div>
+        );
+
+        const Toggle = ({ label, checked, onChange, subLabel }) => (
+            <div onClick={() => onChange(!checked)} style={{ 
+                display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', 
+                background: 'var(--bg-tertiary)', borderRadius: '8px', cursor: 'pointer', marginBottom: '10px',
+                border: checked ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)'
+            }}>
+                <div style={{ 
+                    width: '36px', height: '20px', background: checked ? 'var(--accent-primary)' : '#444', 
+                    borderRadius: '20px', position: 'relative', transition: '0.3s' 
+                }}>
+                    <div style={{ 
+                        width: '16px', height: '16px', background: 'white', borderRadius: '50%', 
+                        position: 'absolute', top: '2px', left: checked ? '18px' : '2px', transition: '0.3s' 
+                    }} />
+                </div>
+                <div>
+                    <div style={{ fontSize: '13px', fontWeight: '500' }}>{label}</div>
+                    {subLabel && <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{subLabel}</div>}
+                </div>
+            </div>
+        );
+
+        // --- MAIN APP ---
+
+        const App = () => {
+            // -- STATE --
+            const [mainImage, setMainImage] = useState(null);
+            const [logoImage, setLogoImage] = useState(null);
+            
+            // Image Adjustments
+            const [imgSettings, setImgSettings] = useState({
+                fitMode: 'contain', // 'cover' or 'contain'
+                blurBg: true,
+                brightness: 100,
+                contrast: 100,
+                saturation: 100
+            });
+
+            // Logo Settings
+            const [logoSettings, setLogoSettings] = useState({
+                size: 20,
+                x: 85,
+                y: 85,
+                opacity: 100,
+                style: 'flat', // flat, shadow, 3d, glow
+                colorMode: 'original', // original, custom
+                color: '#ffffff',
+                rotation: 0
+            });
+
+            // Text Overlays
+            const [texts, setTexts] = useState([]);
+
+            // Preview Settings
+            const [previewRatio, setPreviewRatio] = useState({ w: 1080, h: 1080, name: 'Square' }); // Default Square
+
+            const [exporting, setExporting] = useState(false);
+            const canvasRef = useRef(null);
+
+            // -- HELPERS --
+
+            const handleUpload = (e, type) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        if (type === 'main') setMainImage(img);
+                        else setLogoImage(img);
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            };
+
+            const addText = () => {
+                setTexts([...texts, {
+                    id: Date.now(), text: 'Double Click to Edit', x: 50, y: 50, size: 60, 
+                    color: '#ffffff', font: 'Outfit', weight: '800', shadow: true
+                }]);
+            };
+
+            // -- CANVAS RENDERING --
+            
+            const renderCanvas = (ctx, width, height) => {
+                // Determine reference dimension for scaling
+                // Using min(width, height) ensures elements don't explode on wide banners
+                const refDim = Math.min(width, height);
+
+                // 1. Fill Background
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, width, height);
+
+                if (mainImage) {
+                    ctx.save();
+                    
+                    // Apply Filters
+                    ctx.filter = `brightness(${imgSettings.brightness}%) contrast(${imgSettings.contrast}%) saturate(${imgSettings.saturation}%)`;
+
+                    if (imgSettings.fitMode === 'cover') {
+                        // Logic: Scale to fill smallest dimension
+                        const scale = Math.max(width / mainImage.width, height / mainImage.height);
+                        const sw = mainImage.width * scale;
+                        const sh = mainImage.height * scale;
+                        ctx.drawImage(mainImage, (width - sw) / 2, (height - sh) / 2, sw, sh);
+                    } else {
+                        // Logic: Contain
+                        if (imgSettings.blurBg) {
+                            // Draw blurred background
+                            ctx.filter = `blur(30px) brightness(0.5)`;
+                            // Fill background cover-style for the blur
+                            const bgScale = Math.max(width / mainImage.width, height / mainImage.height);
+                            const bgW = mainImage.width * bgScale;
+                            const bgH = mainImage.height * bgScale;
+                            ctx.drawImage(mainImage, (width - bgW) / 2, (height - bgH) / 2, bgW, bgH);
+                            
+                            // Reset filter for main image
+                            ctx.filter = `brightness(${imgSettings.brightness}%) contrast(${imgSettings.contrast}%) saturate(${imgSettings.saturation}%)`;
+                        }
+                        
+                        const scale = Math.min(width / mainImage.width, height / mainImage.height);
+                        const sw = mainImage.width * scale;
+                        const sh = mainImage.height * scale;
+                        ctx.drawImage(mainImage, (width - sw) / 2, (height - sh) / 2, sw, sh);
+                    }
+                    ctx.restore();
+                }
+
+                // 2. Draw Logo
+                if (logoImage) {
+                    // FIX: Scale based on refDim (Min Dimension) not Width
+                    const logoSizePx = (refDim * logoSettings.size) / 100;
+                    const aspect = logoImage.width / logoImage.height;
+                    const lw = logoSizePx;
+                    const lh = logoSizePx / aspect;
+                    
+                    const lx = (width * logoSettings.x) / 100 - (lw/2);
+                    const ly = (height * logoSettings.y) / 100 - (lh/2);
+
+                    ctx.save();
+                    ctx.translate(lx + lw/2, ly + lh/2);
+                    ctx.rotate((logoSettings.rotation * Math.PI) / 180);
+                    ctx.translate(-(lx + lw/2), -(ly + lh/2));
+                    ctx.globalAlpha = logoSettings.opacity / 100;
+
+                    // Prepare colored version if needed
+                    let drawable = logoImage;
+                    if (logoSettings.colorMode === 'custom') {
+                        const tempC = document.createElement('canvas');
+                        tempC.width = logoImage.width;
+                        tempC.height = logoImage.height;
+                        const tCtx = tempC.getContext('2d');
+                        tCtx.drawImage(logoImage, 0, 0);
+                        tCtx.globalCompositeOperation = 'source-in';
+                        tCtx.fillStyle = logoSettings.color;
+                        tCtx.fillRect(0, 0, tempC.width, tempC.height);
+                        drawable = tempC;
+                    }
+
+                    // Styles
+                    if (logoSettings.style === 'shadow') {
+                        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+                        ctx.shadowBlur = 20;
+                        ctx.shadowOffsetX = 5;
+                        ctx.shadowOffsetY = 5;
+                        ctx.drawImage(drawable, lx, ly, lw, lh);
+                    } else if (logoSettings.style === 'glow') {
+                        ctx.shadowColor = logoSettings.colorMode === 'custom' ? logoSettings.color : 'white';
+                        ctx.shadowBlur = 30;
+                        ctx.drawImage(drawable, lx, ly, lw, lh);
+                    } else if (logoSettings.style === '3d') {
+                        // Fake 3D effect
+                        const depth = 6;
+                        for(let i=1; i<=depth; i++) {
+                            ctx.globalAlpha = (logoSettings.opacity/100) * 0.6;
+                            ctx.drawImage(drawable, lx+i, ly+i, lw, lh);
+                        }
+                        ctx.globalAlpha = logoSettings.opacity / 100;
+                        ctx.drawImage(drawable, lx, ly, lw, lh);
+                    } else {
+                        // Flat
+                        ctx.drawImage(drawable, lx, ly, lw, lh);
+                    }
+
+                    ctx.restore();
+                }
+
+                // 3. Draw Text
+                texts.forEach(t => {
+                    const tx = (width * t.x) / 100;
+                    const ty = (height * t.y) / 100;
+                    
+                    // FIX: Scale font based on refDim (Min Dimension)
+                    const fontSize = (t.size * refDim) / 1000;
+
+                    ctx.font = `${t.weight} ${fontSize}px ${t.font}`;
+                    ctx.fillStyle = t.color;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+
+                    if (t.shadow) {
+                        ctx.shadowColor = 'rgba(0,0,0,0.8)';
+                        ctx.shadowBlur = 10;
+                        ctx.shadowOffsetX = 4;
+                        ctx.shadowOffsetY = 4;
+                    }
+
+                    ctx.fillText(t.text, tx, ty);
+                    ctx.shadowColor = 'transparent'; // reset
+                });
+            };
+
+            // Update Preview
+            useEffect(() => {
+                const canvas = canvasRef.current;
+                if(!canvas) return;
+                
+                // Determine preview dimensions based on selected ratio
+                // We keep the max dimension around 800px for performance in preview
+                const maxPreview = 800;
+                const aspect = previewRatio.w / previewRatio.h;
+                
+                let pw, ph;
+                if (aspect >= 1) {
+                    pw = maxPreview;
+                    ph = maxPreview / aspect;
+                } else {
+                    ph = maxPreview;
+                    pw = maxPreview * aspect;
+                }
+
+                canvas.width = pw;
+                canvas.height = ph;
+                const ctx = canvas.getContext('2d');
+                renderCanvas(ctx, pw, ph);
+            }, [mainImage, logoImage, imgSettings, logoSettings, texts, previewRatio]);
+
+            // -- EXPORT --
+            const downloadImage = (platformName, sizeName, w, h) => {
+                const cvs = document.createElement('canvas');
+                cvs.width = w;
+                cvs.height = h;
+                renderCanvas(cvs.getContext('2d'), w, h);
+                
+                const link = document.createElement('a');
+                link.download = `Morphe-${platformName}-${sizeName}.jpg`;
+                link.href = cvs.toDataURL('image/jpeg', 0.9);
+                link.click();
+            };
+
+            const setRatio = (name) => {
+                const map = {
+                    'Square': { w: 1080, h: 1080, name: 'Square' },
+                    'Portrait': { w: 1080, h: 1350, name: 'Portrait' },
+                    'Landscape': { w: 1200, h: 627, name: 'Landscape' },
+                    'Header': { w: 1500, h: 500, name: 'Header' }
+                };
+                setPreviewRatio(map[name]);
+            };
+
+            return (
+                <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '20px' }}>
+                    {/* HEADER */}
+                    <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
+                        <div>
+                            <h1 style={{ background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontSize: '24px', fontWeight: '800' }}>
+                                MORPHE STUDIO PRO
+                            </h1>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Advanced Image Compositor</p>
+                        </div>
+                        <button onClick={() => document.getElementById('mainUpload').click()} 
+                            style={{ background: 'var(--bg-tertiary)', border:'1px solid var(--border-color)', color:'white', padding:'10px 20px', borderRadius:'8px', cursor:'pointer' }}>
+                            Upload New Image
+                        </button>
+                    </header>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '350px 1fr 300px', gap: '20px', alignItems: 'start' }}>
+                        
+                        {/* LEFT COLUMN: Controls */}
+                        <div>
+                            <div className="panel-card">
+                                <h3 style={{ fontSize: '14px', fontWeight: '700', marginBottom: '15px' }}>SOURCE FILES</h3>
+                                <input id="mainUpload" type="file" accept="image/*" hidden onChange={(e) => handleUpload(e, 'main')} />
+                                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'10px' }}>
+                                    <button onClick={() => document.getElementById('mainUpload').click()} style={{ padding:'10px', background: 'var(--slider-bg)', border:'none', color:'white', borderRadius:'6px', cursor:'pointer', fontSize:'12px' }}>
+                                        {mainImage ? 'Change Photo' : 'Add Photo +'}
+                                    </button>
+                                    <input id="logoUpload" type="file" accept="image/*" hidden onChange={(e) => handleUpload(e, 'logo')} />
+                                    <button onClick={() => document.getElementById('logoUpload').click()} style={{ padding:'10px', background: 'var(--slider-bg)', border:'none', color:'white', borderRadius:'6px', cursor:'pointer', fontSize:'12px' }}>
+                                        {logoImage ? 'Change Logo' : 'Add Logo +'}
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* IMAGE SETTINGS */}
+                            <div className="panel-card">
+                                <h3 style={{ fontSize: '14px', fontWeight: '700', marginBottom: '15px' }}>IMAGE ADJUSTMENTS</h3>
+                                <Toggle 
+                                    label="Fit Image" 
+                                    subLabel="Prevent cropping (Contain)"
+                                    checked={imgSettings.fitMode === 'contain'}
+                                    onChange={(v) => setImgSettings({...imgSettings, fitMode: v ? 'contain' : 'cover'})}
+                                />
+                                {imgSettings.fitMode === 'contain' && (
+                                    <Toggle 
+                                        label="Blur Background" 
+                                        checked={imgSettings.blurBg}
+                                        onChange={(v) => setImgSettings({...imgSettings, blurBg: v})}
+                                    />
+                                )}
+                                <div style={{ height: '10px' }}></div>
+                                <Slider label="Brightness" min={0} max={200} value={imgSettings.brightness} onChange={(v) => setImgSettings({...imgSettings, brightness: v})} />
+                                <Slider label="Contrast" min={0} max={200} value={imgSettings.contrast} onChange={(v) => setImgSettings({...imgSettings, contrast: v})} />
+                                <Slider label="Saturation" min={0} max={200} value={imgSettings.saturation} onChange={(v) => setImgSettings({...imgSettings, saturation: v})} />
+                            </div>
+
+                            {/* LOGO SETTINGS */}
+                            {logoImage && (
+                                <div className="panel-card">
+                                    <h3 style={{ fontSize: '14px', fontWeight: '700', marginBottom: '15px' }}>LOGO STUDIO</h3>
+                                    
+                                    {/* Style Selector */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '15px' }}>
+                                        {['flat', 'shadow', '3d', 'glow'].map(s => (
+                                            <button key={s} 
+                                                onClick={() => setLogoSettings({...logoSettings, style: s})}
+                                                style={{
+                                                    padding: '6px', 
+                                                    background: logoSettings.style === s ? 'var(--accent-primary)' : 'var(--slider-bg)',
+                                                    border: 'none', borderRadius: '4px', color: 'white', textTransform: 'capitalize', fontSize: '12px', cursor:'pointer'
+                                                }}>
+                                                {s}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {/* Color Override */}
+                                    <Toggle 
+                                        label="Override Color" 
+                                        subLabel="Change logo color"
+                                        checked={logoSettings.colorMode === 'custom'}
+                                        onChange={(v) => setLogoSettings({...logoSettings, colorMode: v ? 'custom' : 'original'})}
+                                    />
+                                    {logoSettings.colorMode === 'custom' && (
+                                        <ColorPicker label="Logo Color" color={logoSettings.color} onChange={(v) => setLogoSettings({...logoSettings, color: v})} />
+                                    )}
+
+                                    <div style={{ borderTop: '1px solid var(--border-color)', margin: '15px 0' }}></div>
+
+                                    <Slider label="Size" min={5} max={100} value={logoSettings.size} onChange={(v) => setLogoSettings({...logoSettings, size: v})} />
+                                    <Slider label="Opacity" min={0} max={100} value={logoSettings.opacity} onChange={(v) => setLogoSettings({...logoSettings, opacity: v})} />
+                                    <Slider label="Rotation" min={-180} max={180} value={logoSettings.rotation} onChange={(v) => setLogoSettings({...logoSettings, rotation: v})} unit="°" />
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                        <Slider label="Pos X" min={0} max={100} value={logoSettings.x} onChange={(v) => setLogoSettings({...logoSettings, x: v})} />
+                                        <Slider label="Pos Y" min={0} max={100} value={logoSettings.y} onChange={(v) => setLogoSettings({...logoSettings, y: v})} />
+                                    </div>
+                                </div>
+                            )}
+
+                             {/* TEXT */}
+                            <div className="panel-card">
+                                <div style={{ display:'flex', justifyContent:'space-between', marginBottom:'10px' }}>
+                                    <h3 style={{ fontSize: '14px', fontWeight: '700' }}>TEXT</h3>
+                                    <button onClick={addText} style={{ background:'none', border:'none', color:'var(--accent-primary)', cursor:'pointer' }}>+ Add</button>
+                                </div>
+                                {texts.map((t, i) => (
+                                    <div key={t.id} style={{ background: 'var(--bg-tertiary)', padding: '10px', borderRadius: '8px', marginBottom: '8px' }}>
+                                        <input 
+                                            value={t.text} 
+                                            onChange={(e) => {
+                                                const newTexts = [...texts];
+                                                newTexts[i].text = e.target.value;
+                                                setTexts(newTexts);
+                                            }}
+                                            style={{ width:'100%', background:'transparent', border:'none', color:'white', borderBottom:'1px solid #444', marginBottom:'8px', padding:'4px' }}
+                                        />
+                                        <div style={{ display:'flex', gap:'5px' }}>
+                                            <button onClick={() => {
+                                                const newTexts = [...texts];
+                                                newTexts[i].x = Math.max(0, newTexts[i].x - 5);
+                                                setTexts(newTexts);
+                                            }} style={{ flex:1, background:'#333', border:'none', color:'white', borderRadius:'4px' }}>←</button>
+                                            <button onClick={() => {
+                                                const newTexts = [...texts];
+                                                newTexts[i].y = Math.max(0, newTexts[i].y - 5);
+                                                setTexts(newTexts);
+                                            }} style={{ flex:1, background:'#333', border:'none', color:'white', borderRadius:'4px' }}>↑</button>
+                                            <button onClick={() => {
+                                                const newTexts = [...texts];
+                                                newTexts[i].y = Math.min(100, newTexts[i].y + 5);
+                                                setTexts(newTexts);
+                                            }} style={{ flex:1, background:'#333', border:'none', color:'white', borderRadius:'4px' }}>↓</button>
+                                            <button onClick={() => {
+                                                const newTexts = [...texts];
+                                                newTexts[i].x = Math.min(100, newTexts[i].x + 5);
+                                                setTexts(newTexts);
+                                            }} style={{ flex:1, background:'#333', border:'none', color:'white', borderRadius:'4px' }}>→</button>
+                                            <button onClick={() => setTexts(texts.filter(x => x.id !== t.id))} style={{ background:'red', border:'none', color:'white', borderRadius:'4px', padding:'0 8px' }}>×</button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* MIDDLE: Canvas */}
+                        <div style={{ position: 'sticky', top: '20px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginBottom: '15px' }}>
+                                {['Square', 'Portrait', 'Landscape', 'Header'].map(mode => (
+                                    <button 
+                                        key={mode}
+                                        onClick={() => setRatio(mode)}
+                                        className={`ratio-btn ${previewRatio.name === mode ? 'active' : ''}`}
+                                    >
+                                        {mode}
+                                    </button>
+                                ))}
+                            </div>
+                            <div style={{ 
+                                background: '#111', 
+                                border: '1px solid var(--border-color)', 
+                                borderRadius: '16px', 
+                                overflow: 'hidden',
+                                boxShadow: '0 20px 50px rgba(0,0,0,0.5)',
+                                display: 'flex',
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                minHeight: '400px',
+                                padding: '20px'
+                            }}>
+                                {mainImage ? (
+                                    <canvas ref={canvasRef} style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain' }} />
+                                ) : (
+                                    <div style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>
+                                        <div style={{ fontSize: '40px', marginBottom: '10px' }}>🖼️</div>
+                                        Upload an image to start
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* RIGHT: Export */}
+                        <div>
+                            <div className="panel-card">
+                                <h3 style={{ fontSize: '14px', fontWeight: '700', marginBottom: '15px' }}>QUICK EXPORT</h3>
+                                {Object.entries(SOCIAL_PRESETS).map(([key, data]) => (
+                                    <div key={key} style={{ marginBottom: '15px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', color: 'var(--text-secondary)' }}>
+                                            <span>{data.icon}</span> <span style={{ fontSize: '12px' }}>{data.name}</span>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                                            {data.sizes.map((s, i) => (
+                                                <button key={i}
+                                                    onClick={() => downloadImage(data.name, s.name, s.w, s.h)}
+                                                    disabled={!mainImage}
+                                                    style={{ 
+                                                        background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', 
+                                                        color: mainImage ? 'white' : '#555', padding: '8px', borderRadius: '6px', 
+                                                        fontSize: '11px', cursor: mainImage ? 'pointer' : 'not-allowed',
+                                                        transition: '0.2s'
+                                                    }}
+                                                    onMouseOver={(e) => mainImage && (e.target.style.borderColor = 'var(--accent-primary)')}
+                                                    onMouseOut={(e) => mainImage && (e.target.style.borderColor = 'var(--border-color)')}
+                                                >
+                                                    {s.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
